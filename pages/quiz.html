@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kuis Adopsi — PawsID</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<div class="demo-banner">
+  <span>🧪</span>
+  <strong>Mode Demo Simulasi</strong> — Data tersimpan di browser lokal.
+</div>
+
+<nav class="navbar" id="navbar"></nav>
+<div id="auth-modals"></div>
+<div id="animal-detail-modal-container"></div>
+<div id="adopt-modal-container"></div>
+
+<div id="quiz-root">
+  <div class="loader-wrap" style="min-height:70vh"><div class="loader"></div></div>
+</div>
+
+<footer class="footer" style="margin-top:0">
+  <div class="footer-bottom" style="max-width:1200px;margin:0 auto;border-top:1px solid rgba(255,255,255,0.08);padding-top:20px">
+    <span>© 2026 PawsID — Prototipe Demo UAS</span>
+    <span>🐾 Adopsi, bukan beli.</span>
+  </div>
+</footer>
+
+<div id="toast-container"></div>
+
+<script src="../js/data.js"></script>
+<script src="../js/ui.js"></script>
+<script>
+// ============================================================
+// QUIZ DATA
+// ============================================================
+const QUIZ_QUESTIONS = [
+  {
+    id: 'q1',
+    question: 'Seberapa aktif gaya hidupmu sehari-hari?',
+    options: [
+      { emoji: '🛋️', label: 'Santai di rumah', value: 'low' },
+      { emoji: '🚶', label: 'Jalan kaki ringan', value: 'medium' },
+      { emoji: '🏃', label: 'Olahraga rutin', value: 'high' },
+      { emoji: '🏋️', label: 'Sangat aktif, suka outdoor', value: 'very_high' }
+    ]
+  },
+  {
+    id: 'q2',
+    question: 'Di mana kamu tinggal?',
+    options: [
+      { emoji: '🏢', label: 'Apartemen kecil', value: 'apartment_small' },
+      { emoji: '🏠', label: 'Apartemen/rumah sedang', value: 'apartment_medium' },
+      { emoji: '🏡', label: 'Rumah dengan halaman', value: 'house_yard' },
+      { emoji: '🌿', label: 'Rumah dengan halaman besar', value: 'house_big_yard' }
+    ]
+  },
+  {
+    id: 'q3',
+    question: 'Berapa lama kamu bisa menemani hewan peliharaan setiap hari?',
+    options: [
+      { emoji: '⏱️', label: 'Kurang dari 2 jam', value: 'low' },
+      { emoji: '🕐', label: '2-4 jam', value: 'medium' },
+      { emoji: '🕓', label: '4-6 jam', value: 'high' },
+      { emoji: '🏠', label: 'Hampir sepanjang hari', value: 'very_high' }
+    ]
+  },
+  {
+    id: 'q4',
+    question: 'Karakter hewan seperti apa yang kamu inginkan?',
+    options: [
+      { emoji: '🤫', label: 'Tenang dan mandiri', value: 'calm' },
+      { emoji: '🤗', label: 'Penyayang dan setia', value: 'affectionate' },
+      { emoji: '🎾', label: 'Aktif dan suka bermain', value: 'playful' },
+      { emoji: '🧠', label: 'Cerdas dan mudah dilatih', value: 'smart' }
+    ]
+  },
+  {
+    id: 'q5',
+    question: 'Apakah ada anak-anak kecil (di bawah 12 tahun) di rumahmu?',
+    options: [
+      { emoji: '✅', label: 'Ya, ada anak kecil', value: 'yes' },
+      { emoji: '❌', label: 'Tidak ada anak kecil', value: 'no' },
+      { emoji: '👴', label: 'Ada lansia', value: 'elderly' },
+      { emoji: '🧑', label: 'Orang dewasa saja', value: 'adults' }
+    ]
+  },
+  {
+    id: 'q6',
+    question: 'Bagaimana pengalaman memelihara hewanmu?',
+    options: [
+      { emoji: '🌱', label: 'Belum pernah sama sekali', value: 'none' },
+      { emoji: '📚', label: 'Pernah, tapi masih belajar', value: 'beginner' },
+      { emoji: '😊', label: 'Cukup berpengalaman', value: 'intermediate' },
+      { emoji: '⭐', label: 'Sangat berpengalaman', value: 'expert' }
+    ]
+  },
+  {
+    id: 'q7',
+    question: 'Berapa budget bulanan yang kamu siapkan untuk hewan peliharaan?',
+    options: [
+      { emoji: '💰', label: 'Di bawah Rp 300rb', value: 'low' },
+      { emoji: '💰💰', label: 'Rp 300rb – 700rb', value: 'medium' },
+      { emoji: '💰💰💰', label: 'Rp 700rb – 1,5jt', value: 'high' },
+      { emoji: '💎', label: 'Di atas Rp 1,5jt', value: 'very_high' }
+    ]
+  }
+];
+
+// ============================================================
+// SCORING ENGINE
+// ============================================================
+function scoreAnimal(animal, answers) {
+  let score = 0;
+  let reasons = [];
+
+  const activity = answers['q1'];
+  const housing = answers['q2'];
+  const time = answers['q3'];
+  const character = answers['q4'];
+  const kids = answers['q5'];
+  const experience = answers['q6'];
+  const budget = answers['q7'];
+
+  // Activity level vs animal type
+  if (animal.type === 'anjing') {
+    if (activity === 'high' || activity === 'very_high') { score += 25; reasons.push('Tingkat aktivitasmu cocok untuk anjing yang energetik'); }
+    else if (activity === 'medium') { score += 15; reasons.push('Anjing ini bisa menyesuaikan dengan aktivitas sedangmu'); }
+    else { score += 5; }
+  } else {
+    if (activity === 'low' || activity === 'medium') { score += 25; reasons.push('Kucing cocok untuk gaya hidup yang lebih santai'); }
+    else { score += 15; reasons.push('Kucing bisa menyesuaikan dengan jadwalmu yang padat'); }
+  }
+
+  // Housing
+  if (animal.type === 'kucing') {
+    score += housing === 'apartment_small' ? 20 : housing === 'apartment_medium' ? 20 : 15;
+    if (housing === 'apartment_small' || housing === 'apartment_medium') reasons.push('Kucing cocok untuk hunian apartemen');
+  } else {
+    if (housing === 'house_yard' || housing === 'house_big_yard') { score += 20; reasons.push('Rumah dengan halaman sangat ideal untuk anjing'); }
+    else { score += 8; }
+  }
+
+  // Time availability
+  if (time === 'very_high') { score += 15; reasons.push('Kamu punya banyak waktu untuk menemaninya'); }
+  else if (time === 'high') score += 12;
+  else if (time === 'medium') score += 8;
+  else score += 4;
+
+  // Character match
+  const traitLower = (animal.traits || []).map(t => t.toLowerCase());
+  if (character === 'calm' && traitLower.some(t => t.includes('tenang') || t.includes('santai'))) {
+    score += 15; reasons.push(`${animal.name} punya karakter yang tenang sesuai preferensimu`);
+  }
+  if (character === 'affectionate' && traitLower.some(t => t.includes('manja') || t.includes('penyayang') || t.includes('setia'))) {
+    score += 15; reasons.push(`${animal.name} sangat penyayang dan setia`);
+  }
+  if (character === 'playful' && traitLower.some(t => t.includes('bermain') || t.includes('aktif') || t.includes('ceria'))) {
+    score += 15; reasons.push(`${animal.name} suka bermain dan sangat aktif`);
+  }
+  if (character === 'smart' && traitLower.some(t => t.includes('cerdas') || t.includes('latih') || t.includes('pintar'))) {
+    score += 15; reasons.push(`${animal.name} cerdas dan mudah dilatih`);
+  }
+
+  // Kids
+  if (kids === 'yes' && traitLower.some(t => t.includes('anak'))) {
+    score += 15; reasons.push(`${animal.name} cocok bersama anak-anak`);
+  } else if (kids === 'yes' && animal.type === 'anjing' && animal.breed.toLowerCase().includes('golden')) {
+    score += 10; reasons.push('Golden Retriever dikenal sangat sabar dengan anak-anak');
+  }
+
+  // Experience vs animal complexity
+  if (experience === 'none' || experience === 'beginner') {
+    if (animal.type === 'kucing') { score += 10; reasons.push('Kucing lebih mudah dirawat untuk pemula'); }
+    if (animal.breed === 'German Shepherd' || animal.breed === 'Siberian Husky') score -= 10;
+  } else if (experience === 'expert') {
+    score += 5;
+  }
+
+  // Vaccinated bonus
+  if (animal.vaccinated) score += 5;
+
+  // Available status bonus
+  if (animal.status === 'tersedia') score += 10;
+  else if (animal.status !== 'tersedia') score -= 20;
+
+  return {
+    animal,
+    score: Math.max(0, Math.min(100, score)),
+    reasons: reasons.slice(0, 2)
+  };
+}
+
+// ============================================================
+// QUIZ UI
+// ============================================================
+let quizAnswers = {};
+let currentQuestion = 0;
+let allAnimals = [];
+
+async function init() {
+  await initDatabase();
+  renderNavbar('quiz');
+  injectAuthModals();
+  injectAnimalDetailModal();
+  injectAdoptModal();
+  allAnimals = getAnimals();
+  renderQuizIntro();
+}
+
+function renderQuizIntro() {
+  document.getElementById('quiz-root').innerHTML = `
+    <div style="background:linear-gradient(135deg,#FFF5F0,#FDE8D8);padding:60px 20px 100px;text-align:center">
+      <div style="font-size:4rem;margin-bottom:16px">🎯</div>
+      <h1>Kuis Adopsi PawsID</h1>
+      <p style="margin-top:12px;font-size:1.05rem;color:var(--gray-600);max-width:500px;margin-left:auto;margin-right:auto">
+        Jawab ${QUIZ_QUESTIONS.length} pertanyaan singkat dan kami akan merekomendasikan hewan adopsi yang paling cocok untukmu!
+      </p>
+      <div style="margin-top:32px;display:flex;gap:16px;justify-content:center;flex-wrap:wrap">
+        <div style="text-align:center">
+          <div style="font-size:1.8rem">⏱️</div>
+          <div style="font-size:0.85rem;color:var(--gray-500);margin-top:4px">~2 menit</div>
+        </div>
+        <div style="text-align:center">
+          <div style="font-size:1.8rem">❓</div>
+          <div style="font-size:0.85rem;color:var(--gray-500);margin-top:4px">${QUIZ_QUESTIONS.length} pertanyaan</div>
+        </div>
+        <div style="text-align:center">
+          <div style="font-size:1.8rem">🐾</div>
+          <div style="font-size:0.85rem;color:var(--gray-500);margin-top:4px">Rekomendasi personal</div>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-lg mt-32" onclick="startQuiz()">Mulai Kuis ✨</button>
+    </div>`;
+}
+
+function startQuiz() {
+  quizAnswers = {};
+  currentQuestion = 0;
+  renderQuestion();
+}
+
+function renderQuestion() {
+  const q = QUIZ_QUESTIONS[currentQuestion];
+  const progress = ((currentQuestion) / QUIZ_QUESTIONS.length) * 100;
+
+  document.getElementById('quiz-root').innerHTML = `
+    <div style="background:linear-gradient(135deg,#FFF5F0,#FDE8D8);padding:40px 20px">
+      <div class="quiz-container">
+        <div class="quiz-progress">
+          <div style="display:flex;justify-content:space-between;font-size:0.85rem;color:var(--gray-500)">
+            <span>Pertanyaan ${currentQuestion + 1} dari ${QUIZ_QUESTIONS.length}</span>
+            <span>${Math.round(progress)}%</span>
+          </div>
+          <div class="quiz-progress-bar-wrap">
+            <div class="quiz-progress-bar" style="width:${progress}%"></div>
+          </div>
+        </div>
+
+        <div class="quiz-card">
+          <div class="quiz-question">${q.question}</div>
+          <div class="quiz-options">
+            ${q.options.map(opt => `
+              <button class="quiz-option ${quizAnswers[q.id] === opt.value ? 'selected' : ''}"
+                      onclick="selectAnswer('${q.id}', '${opt.value}', this)">
+                <span class="quiz-option-emoji">${opt.emoji}</span>
+                <span>${opt.label}</span>
+              </button>`).join('')}
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:28px">
+            <button class="btn btn-outline-gray" onclick="prevQuestion()" ${currentQuestion === 0 ? 'disabled' : ''}>← Sebelumnya</button>
+            <button class="btn btn-primary" id="btn-next" onclick="nextQuestion()" ${!quizAnswers[q.id] ? 'disabled' : ''}>
+              ${currentQuestion === QUIZ_QUESTIONS.length - 1 ? 'Lihat Hasil 🎉' : 'Selanjutnya →'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function selectAnswer(questionId, value, btn) {
+  quizAnswers[questionId] = value;
+  document.querySelectorAll('.quiz-option').forEach(o => o.classList.remove('selected'));
+  btn.classList.add('selected');
+  document.getElementById('btn-next').disabled = false;
+}
+
+function nextQuestion() {
+  const q = QUIZ_QUESTIONS[currentQuestion];
+  if (!quizAnswers[q.id]) { showToast('Pilih salah satu jawaban terlebih dahulu.', 'warning'); return; }
+  if (currentQuestion < QUIZ_QUESTIONS.length - 1) {
+    currentQuestion++;
+    renderQuestion();
+  } else {
+    renderResults();
+  }
+}
+
+function prevQuestion() {
+  if (currentQuestion > 0) {
+    currentQuestion--;
+    renderQuestion();
+  }
+}
+
+function renderResults() {
+  // Score all available animals
+  const scored = allAnimals
+    .filter(a => a.status === 'tersedia' || a.status === 'dalam proses')
+    .map(a => scoreAnimal(a, quizAnswers))
+    .sort((a, b) => b.score - a.score);
+
+  const top = scored.slice(0, 6);
+
+  if (!top.length) {
+    document.getElementById('quiz-root').innerHTML = `
+      <div class="container" style="padding:80px 20px;text-align:center">
+        <div style="font-size:4rem">😔</div>
+        <h2>Tidak ada hewan tersedia</h2>
+        <p>Semua hewan sudah diadopsi. Cek lagi nanti!</p>
+        <a href="catalog.html" class="btn btn-primary mt-24">Lihat Katalog</a>
+      </div>`;
+    return;
+  }
+
+  // Determine personality type
+  const activityAnswer = quizAnswers['q1'];
+  const typePreference = quizAnswers['q4'];
+  const personalities = {
+    low: { title: 'Pecinta Hewan Santai', emoji: '🛋️', desc: 'Kamu suka suasana yang tenang — hewan yang mandiri akan cocok untukmu.' },
+    medium: { title: 'Sahabat Seimbang', emoji: '😊', desc: 'Kamu ingin keseimbangan antara aktivitas dan waktu santai.' },
+    high: { title: 'Penjelajah Aktif', emoji: '🏃', desc: 'Energimu tinggi — hewan yang aktif akan menjadi partner terbaikmu!' },
+    very_high: { title: 'Petualang Berbulu', emoji: '🏋️', desc: 'Kamu butuh teman yang bisa mengikuti setiap petualanganmu!' }
+  };
+  const personality = personalities[activityAnswer] || personalities.medium;
+
+  document.getElementById('quiz-root').innerHTML = `
+    <div style="background:linear-gradient(135deg,#FFF5F0,#FDE8D8);padding:60px 20px">
+      <div class="quiz-results">
+        <div class="quiz-result-header">
+          <div class="quiz-result-emoji">${personality.emoji}</div>
+          <div class="quiz-result-title">
+            <h2>Tipe Adopter Kamu: ${personality.title}</h2>
+            <p class="quiz-result-subtitle">${personality.desc}</p>
+          </div>
+        </div>
+
+        <div style="background:white;border-radius:var(--radius-lg);padding:24px;margin:28px 0;box-shadow:var(--shadow-sm)">
+          <h3 style="margin-bottom:6px">Hewan yang Direkomendasikan untuk Kamu 🐾</h3>
+          <p style="font-size:0.88rem;color:var(--gray-500)">Berdasarkan jawaban kuis, berikut hewan yang paling cocok:</p>
+        </div>
+
+        <div class="result-cards">
+          ${top.map((item, i) => {
+            const { animal, score, reasons } = item;
+            const matchLabel = score >= 75 ? 'Sangat Cocok!' : score >= 55 ? 'Cocok' : 'Mungkin Cocok';
+            const matchColor = score >= 75 ? 'var(--success)' : score >= 55 ? 'var(--primary)' : 'var(--gray-500)';
+            return `
+              <div class="result-animal-card" onclick="openAnimalDetail('${animal.id}')">
+                <div style="position:relative">
+                  <img src="${animal.photo}" style="width:100%;height:180px;object-fit:cover">
+                  <div class="result-match-pct" style="background:${matchColor}">${score}% · ${matchLabel}</div>
+                  ${i === 0 ? '<div style="position:absolute;top:10px;left:10px;background:#FFD700;color:#333;font-weight:800;font-size:0.75rem;padding:3px 10px;border-radius:20px">🏆 #1 Pilihan</div>' : ''}
+                </div>
+                <div style="padding:14px">
+                  <div style="font-weight:700;font-size:1rem">${animalTypeIcon(animal.type)} ${animal.name}</div>
+                  <div style="font-size:0.82rem;color:var(--gray-500);margin-top:2px">${animal.breed} · ${animal.location}</div>
+                  <div style="margin-top:8px"><span class="badge ${statusBadgeClass(animal.status)}">${statusLabel(animal.status)}</span></div>
+                </div>
+                <div class="result-reason">
+                  💬 ${reasons.length ? reasons[0] : 'Profil hewan ini sesuai dengan jawabanmu'}
+                </div>
+              </div>`;
+          }).join('')}
+        </div>
+
+        <div style="text-align:center;margin-top:40px;display:flex;gap:14px;justify-content:center;flex-wrap:wrap">
+          <button class="btn btn-outline" onclick="startQuiz()">🔄 Ulangi Kuis</button>
+          <a href="catalog.html" class="btn btn-primary">Lihat Semua Hewan →</a>
+        </div>
+
+        <div style="text-align:center;margin-top:24px;font-size:0.82rem;color:var(--gray-400)">
+          Klik kartu hewan untuk melihat profil lengkap dan mengajukan adopsi
+        </div>
+      </div>
+    </div>`;
+}
+
+init();
+</script>
+</body>
+</html>

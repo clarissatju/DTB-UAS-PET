@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PawsID — Platform Adopsi Anjing dan Kucing</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<!-- Demo Banner -->
+<div class="demo-banner">
+  <span>🧪</span>
+  <strong>Mode Demo Simulasi</strong> — Data tersimpan di browser lokal. Tidak ada transaksi atau data nyata yang diproses.
+</div>
+
+<!-- Navbar -->
+<nav class="navbar" id="navbar"></nav>
+
+<!-- Auth Modals container -->
+<div id="auth-modals"></div>
+<div id="animal-detail-modal-container"></div>
+<div id="adopt-modal-container"></div>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-content">
+    <span class="hero-emoji">🐾</span>
+    <h1>Temukan Teman <span>Berbulu</span> Idamanmu</h1>
+    <p>Ribuan anjing dan kucing menunggu rumah yang penuh kasih sayang. Adopsi, bukan beli.</p>
+    <div class="hero-buttons">
+      <a href="pages/catalog.html" class="btn btn-primary btn-lg">🔍 Lihat Katalog Hewan</a>
+      <a href="pages/quiz.html" class="btn btn-outline btn-lg">🎯 Kuis Adopsi</a>
+    </div>
+    <div class="hero-stats" id="hero-stats">
+      <div class="hero-stat-item">
+        <span class="hero-stat-num" id="stat-available">-</span>
+        <div class="hero-stat-label">Hewan Tersedia</div>
+      </div>
+      <div class="hero-stat-item">
+        <span class="hero-stat-num" id="stat-adopted">-</span>
+        <div class="hero-stat-label">Berhasil Diadopsi</div>
+      </div>
+      <div class="hero-stat-item">
+        <span class="hero-stat-num" id="stat-shelters">5</span>
+        <div class="hero-stat-label">Shelter Mitra</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURED ANIMALS -->
+<section style="padding: 60px 0 20px">
+  <div class="container">
+    <div class="section-title-row">
+      <div>
+        <h2>Hewan yang Mencari Rumah 🏠</h2>
+        <p style="margin-top:4px">Profil terbaru dari shelter mitra kami</p>
+      </div>
+      <a href="pages/catalog.html" class="btn btn-outline">Lihat Semua →</a>
+    </div>
+    <div id="featured-grid" class="animal-grid">
+      <div class="loader-wrap" style="grid-column:1/-1"><div class="loader"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section style="padding: 60px 0; background: var(--white); margin-top: 40px">
+  <div class="container">
+    <div class="section-header text-center">
+      <h2>Cara Adopsi di PawsID</h2>
+      <p>Proses yang mudah dan transparan</p>
+    </div>
+    <div class="grid-4 mt-32">
+      <div style="text-align:center;padding:20px">
+        <div style="font-size:3rem;margin-bottom:12px">🔍</div>
+        <h4>1. Jelajahi Katalog</h4>
+        <p style="font-size:0.88rem;margin-top:6px">Telusuri ratusan profil anjing dan kucing. Filter sesuai preferensimu.</p>
+      </div>
+      <div style="text-align:center;padding:20px">
+        <div style="font-size:3rem;margin-bottom:12px">📝</div>
+        <h4>2. Buat Akun</h4>
+        <p style="font-size:0.88rem;margin-top:6px">Daftarkan diri dan lengkapi profil adopter agar admin dapat mengenalmu.</p>
+      </div>
+      <div style="text-align:center;padding:20px">
+        <div style="font-size:3rem;margin-bottom:12px">📋</div>
+        <h4>3. Ajukan Adopsi</h4>
+        <p style="font-size:0.88rem;margin-top:6px">Pilih hewan dan kirim formulir pengajuan. Admin akan meninjau profilmu.</p>
+      </div>
+      <div style="text-align:center;padding:20px">
+        <div style="font-size:3rem;margin-bottom:12px">🏡</div>
+        <h4>4. Bawa Pulang!</h4>
+        <p style="font-size:0.88rem;margin-top:6px">Setelah disetujui, koordinasikan pengambilan hewan dengan shelter.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- QUIZ CTA -->
+<section style="padding:60px 20px">
+  <div class="container">
+    <div style="background:linear-gradient(135deg,var(--primary),var(--primary-dark));border-radius:var(--radius-xl);padding:48px;text-align:center;color:white">
+      <div style="font-size:3.5rem;margin-bottom:16px">🎯</div>
+      <h2 style="color:white;margin-bottom:12px">Belum Yakin Mau Adopsi Siapa?</h2>
+      <p style="color:rgba(255,255,255,0.85);max-width:480px;margin:0 auto 28px">Ikuti kuis singkat kami dan kami akan merekomendasikan hewan yang paling cocok dengan gaya hidupmu.</p>
+      <a href="pages/quiz.html" class="btn btn-lg" style="background:white;color:var(--primary);border-color:white">Mulai Kuis Sekarang ✨</a>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer class="footer">
+  <div class="footer-grid">
+    <div>
+      <div class="footer-brand"><span>🐾</span> PawsID</div>
+      <p class="footer-desc">Platform adopsi anjing dan kucing yang menghubungkan calon adopter dengan shelter mitra. Adopsi, bukan beli.</p>
+      <div class="alert alert-warning mt-16" style="font-size:0.8rem;padding:8px 12px">
+        🧪 <strong>Simulasi Demo</strong> — Data fiktif untuk keperluan prototipe UAS.
+      </div>
+    </div>
+    <div>
+      <div class="footer-heading">Jelajahi</div>
+      <a class="footer-link" href="pages/catalog.html">Katalog Hewan</a>
+      <a class="footer-link" href="pages/quiz.html">Kuis Adopsi</a>
+      <a class="footer-link" href="pages/dashboard.html">Dashboard Adopter</a>
+    </div>
+    <div>
+      <div class="footer-heading">Info</div>
+      <span class="footer-link">Tentang Kami</span>
+      <span class="footer-link">Cara Adopsi</span>
+      <span class="footer-link">FAQ</span>
+    </div>
+    <div>
+      <div class="footer-heading">Kontak</div>
+      <span class="footer-link">📧 info@pawsid.demo</span>
+      <span class="footer-link">📞 (Demo) 021-PAWSID</span>
+      <span class="footer-link">📍 Jakarta, Indonesia</span>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <span>© 2026 PawsID — Platform Adopsi Hewan (Prototipe Demo UAS)</span>
+    <span>🐾 Adopsi, bukan beli.</span>
+  </div>
+</footer>
+
+<div id="toast-container"></div>
+
+<script src="js/data.js"></script>
+<script src="js/ui.js"></script>
+<script>
+(async () => {
+  await initDatabase();
+  renderNavbar('home');
+  injectAuthModals();
+  injectAnimalDetailModal();
+  injectAdoptModal();
+
+  // Hero stats
+  const animals = getAnimals();
+  document.getElementById('stat-available').textContent = animals.filter(a => a.status === 'tersedia').length;
+  document.getElementById('stat-adopted').textContent = animals.filter(a => a.status === 'diadopsi').length;
+
+  // Featured animals (first 8 available)
+  const featured = animals.filter(a => a.status !== 'diadopsi').slice(0, 8);
+  const grid = document.getElementById('featured-grid');
+  if (featured.length) {
+    grid.innerHTML = featured.map(a => renderAnimalCard(a)).join('');
+  } else {
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">🐾</div><h3>Belum ada data hewan</h3></div>`;
+  }
+})();
+</script>
+</body>
+</html>

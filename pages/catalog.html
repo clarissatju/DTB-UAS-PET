@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Katalog Hewan — PawsID</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<div class="demo-banner">
+  <span>🧪</span>
+  <strong>Mode Demo Simulasi</strong> — Data tersimpan di browser lokal. Tidak ada transaksi atau data nyata yang diproses.
+</div>
+
+<nav class="navbar" id="navbar"></nav>
+<div id="auth-modals"></div>
+<div id="animal-detail-modal-container"></div>
+<div id="adopt-modal-container"></div>
+
+<!-- Page Header -->
+<div style="background:linear-gradient(135deg,#FFF5F0,#FDE8D8);padding:40px 20px 80px">
+  <div class="container text-center">
+    <h1>🐾 Katalog Hewan Adopsi</h1>
+    <p style="margin-top:8px;font-size:1rem">Temukan teman berbulu yang sempurna untuk keluargamu</p>
+  </div>
+</div>
+
+<!-- Filter Bar -->
+<div class="container" style="position:relative;z-index:10;margin-top:-40px">
+  <div class="filter-bar">
+    <div class="filter-row">
+      <div class="form-group">
+        <label class="form-label">Cari</label>
+        <input type="text" class="form-control" id="search-input" placeholder="🔍 Nama atau ras hewan...">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Jenis</label>
+        <select class="form-control" id="filter-type">
+          <option value="">Semua</option>
+          <option value="anjing">🐶 Anjing</option>
+          <option value="kucing">🐱 Kucing</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Lokasi</label>
+        <select class="form-control" id="filter-location">
+          <option value="">Semua Kota</option>
+          <option value="Jakarta">Jakarta</option>
+          <option value="Bandung">Bandung</option>
+          <option value="Surabaya">Surabaya</option>
+          <option value="Yogyakarta">Yogyakarta</option>
+          <option value="Medan">Medan</option>
+          <option value="Semarang">Semarang</option>
+          <option value="Bali">Bali</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Status</label>
+        <select class="form-control" id="filter-status">
+          <option value="">Semua Status</option>
+          <option value="tersedia">Tersedia</option>
+          <option value="dalam proses">Dalam Proses</option>
+          <option value="diadopsi">Sudah Diadopsi</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">&nbsp;</label>
+        <button class="btn btn-outline-gray" onclick="resetFilters()">Reset</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Results -->
+<div class="container" style="padding-bottom:60px">
+  <div class="section-title-row mb-24">
+    <div>
+      <span id="result-count" style="font-weight:600;color:var(--gray-600);font-size:0.95rem">Memuat...</span>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center">
+      <label style="font-size:0.85rem;color:var(--gray-500)">Urutkan:</label>
+      <select class="form-control" id="sort-select" style="width:auto">
+        <option value="name">Nama A-Z</option>
+        <option value="age-asc">Umur Termuda</option>
+        <option value="age-desc">Umur Tertua</option>
+      </select>
+    </div>
+  </div>
+  <div id="catalog-grid" class="animal-grid">
+    <div class="loader-wrap" style="grid-column:1/-1"><div class="loader"></div></div>
+  </div>
+</div>
+
+<footer class="footer">
+  <div class="footer-bottom" style="max-width:1200px;margin:0 auto;border-top:1px solid rgba(255,255,255,0.08);padding-top:20px">
+    <span>© 2026 PawsID — Prototipe Demo UAS</span>
+    <span>🐾 Adopsi, bukan beli.</span>
+  </div>
+</footer>
+
+<div id="toast-container"></div>
+
+<script src="../js/data.js"></script>
+<script src="../js/ui.js"></script>
+<script>
+let allAnimals = [];
+
+async function init() {
+  await initDatabase();
+  renderNavbar('catalog');
+  injectAuthModals();
+  injectAnimalDetailModal();
+  injectAdoptModal();
+  allAnimals = getAnimals();
+  renderCatalog();
+  setupFilters();
+}
+
+function renderCatalog() {
+  const search = document.getElementById('search-input').value.trim();
+  const type = document.getElementById('filter-type').value;
+  const location = document.getElementById('filter-location').value;
+  const status = document.getElementById('filter-status').value;
+  const sort = document.getElementById('sort-select').value;
+
+  let results = filterAnimals({ search, type, location, status });
+
+  // Sort
+  results.sort((a, b) => {
+    if (sort === 'name') return a.name.localeCompare(b.name);
+    if (sort === 'age-asc') return a.age - b.age;
+    if (sort === 'age-desc') return b.age - a.age;
+    return 0;
+  });
+
+  const grid = document.getElementById('catalog-grid');
+  const countEl = document.getElementById('result-count');
+  countEl.textContent = `Menampilkan ${results.length} hewan`;
+
+  if (!results.length) {
+    grid.innerHTML = `
+      <div class="empty-state" style="grid-column:1/-1">
+        <div class="empty-icon">🔍</div>
+        <h3>Tidak ada hewan ditemukan</h3>
+        <p>Coba ubah kata kunci atau filter pencarianmu</p>
+        <button class="btn btn-outline mt-16" onclick="resetFilters()">Reset Filter</button>
+      </div>`;
+    return;
+  }
+
+  grid.innerHTML = results.map(a => renderAnimalCard(a)).join('');
+}
+
+function setupFilters() {
+  ['search-input', 'filter-type', 'filter-location', 'filter-status', 'sort-select'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('input', renderCatalog);
+  });
+}
+
+function resetFilters() {
+  document.getElementById('search-input').value = '';
+  document.getElementById('filter-type').value = '';
+  document.getElementById('filter-location').value = '';
+  document.getElementById('filter-status').value = '';
+  document.getElementById('sort-select').value = 'name';
+  renderCatalog();
+}
+
+init();
+</script>
+</body>
+</html>

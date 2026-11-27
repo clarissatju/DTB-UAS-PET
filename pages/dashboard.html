@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Adopter — PawsID</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<div class="demo-banner">
+  <span>🧪</span>
+  <strong>Mode Demo Simulasi</strong> — Data tersimpan di browser lokal.
+</div>
+
+<nav class="navbar" id="navbar"></nav>
+<div id="auth-modals"></div>
+<div id="animal-detail-modal-container"></div>
+<div id="adopt-modal-container"></div>
+
+<!-- Report Modal -->
+<div class="modal-overlay" id="modal-report">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">📝 Laporan Pasca-Adopsi</div>
+      <button class="modal-close" data-close-modal="modal-report">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="alert alert-info">
+        <span class="alert-icon">ℹ️</span>
+        <div>Bagikan perkembangan hewan adopsimu. Laporan ini akan dilihat oleh admin shelter.</div>
+      </div>
+      <div id="report-animal-preview"></div>
+      <input type="hidden" id="report-app-id">
+      <input type="hidden" id="report-animal-id">
+      <form novalidate>
+        <div class="form-group">
+          <label class="form-label">Tanggal Laporan <span class="required">*</span></label>
+          <input type="date" class="form-control" id="report-date">
+        </div>
+        <div class="form-group mt-16">
+          <label class="form-label">Catatan Perkembangan <span class="required">*</span></label>
+          <textarea class="form-control" id="report-notes" rows="5" placeholder="Ceritakan kondisi hewan, kebiasaan baru, perkembangan kesehatan, foto momen spesial (deskripsikan), dll..."></textarea>
+          <div class="form-hint">Min. 30 karakter.</div>
+        </div>
+        <div id="report-error" class="alert alert-danger mt-16" style="display:none"></div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline-gray" data-close-modal="modal-report">Batal</button>
+      <button class="btn btn-primary" onclick="handleSubmitReport()">Kirim Laporan</button>
+    </div>
+  </div>
+</div>
+
+<!-- Profile Edit Modal -->
+<div class="modal-overlay" id="modal-edit-profile">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <div class="modal-title">✏️ Edit Profil</div>
+      <button class="modal-close" data-close-modal="modal-edit-profile">✕</button>
+    </div>
+    <div class="modal-body">
+      <form novalidate>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Nama Lengkap <span class="required">*</span></label>
+            <input type="text" class="form-control" id="edit-name">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Nomor Telepon</label>
+            <input type="tel" class="form-control" id="edit-phone">
+          </div>
+        </div>
+        <div class="form-group mt-16">
+          <label class="form-label">Alamat</label>
+          <input type="text" class="form-control" id="edit-address">
+        </div>
+        <div class="form-row mt-16">
+          <div class="form-group">
+            <label class="form-label">Pengalaman</label>
+            <select class="form-control" id="edit-experience">
+              <option value="pertama_kali">Pertama kali</option>
+              <option value="sedikit">Pernah, masih belajar</option>
+              <option value="berpengalaman">Berpengalaman</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Jenis Tempat Tinggal</label>
+            <select class="form-control" id="edit-housing">
+              <option value="rumah">Rumah</option>
+              <option value="apartemen">Apartemen</option>
+              <option value="kos">Kos / Kontrakan</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group mt-16">
+          <label class="form-label">Bio</label>
+          <textarea class="form-control" id="edit-bio" rows="3"></textarea>
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline-gray" data-close-modal="modal-edit-profile">Batal</button>
+      <button class="btn btn-primary" onclick="handleSaveProfile()">Simpan Perubahan</button>
+    </div>
+  </div>
+</div>
+
+<main id="dashboard-root">
+  <!-- Will be rendered by JS -->
+  <div class="loader-wrap" style="min-height:60vh"><div class="loader"></div></div>
+</main>
+
+<div id="toast-container"></div>
+
+<script src="../js/data.js"></script>
+<script src="../js/ui.js"></script>
+<script>
+let currentDashPanel = 'overview';
+
+async function init() {
+  await initDatabase();
+  renderNavbar('dashboard');
+  injectAuthModals();
+  injectAnimalDetailModal();
+  injectAdoptModal();
+
+  const user = getCurrentUser();
+  if (!user) {
+    document.getElementById('dashboard-root').innerHTML = `
+      <div class="container" style="padding:80px 20px;text-align:center">
+        <div style="font-size:4rem">🔒</div>
+        <h2 style="margin-top:16px">Akses Ditolak</h2>
+        <p>Kamu harus masuk terlebih dahulu untuk melihat dashboard.</p>
+        <button class="btn btn-primary mt-24" onclick="openModal('modal-login')">Masuk Sekarang</button>
+      </div>`;
+    return;
+  }
+
+  if (user.role === 'admin') {
+    window.location.href = 'admin.html';
+    return;
+  }
+
+  renderDashboard(user);
+}
+
+function renderDashboard(user) {
+  const apps = getApplicationsByUser(user.id);
+  const reports = getReportsByUser(user.id);
+  const approvedApps = apps.filter(a => a.status === 'disetujui');
+  const pendingApps = apps.filter(a => a.status === 'menunggu');
+
+  document.getElementById('dashboard-root').innerHTML = `
+    <div class="dashboard-layout">
+      <aside class="sidebar">
+        <div class="sidebar-section">
+          <div class="sidebar-label">Menu</div>
+          <button class="sidebar-link active" id="nav-overview" onclick="switchPanel('overview')">
+            <span class="icon">📊</span> Ringkasan
+          </button>
+          <button class="sidebar-link" id="nav-applications" onclick="switchPanel('applications')">
+            <span class="icon">📋</span> Pengajuan Saya
+            ${pendingApps.length ? `<span class="badge-count">${pendingApps.length}</span>` : ''}
+          </button>
+          <button class="sidebar-link" id="nav-reports" onclick="switchPanel('reports')">
+            <span class="icon">📝</span> Laporan Pasca-Adopsi
+          </button>
+          <button class="sidebar-link" id="nav-profile" onclick="switchPanel('profile')">
+            <span class="icon">👤</span> Profil Saya
+          </button>
+        </div>
+        <div class="sidebar-section" style="margin-top:auto;padding-top:16px">
+          <button class="sidebar-link" onclick="handleLogout()">
+            <span class="icon">🚪</span> Keluar
+          </button>
+        </div>
+      </aside>
+
+      <div class="dashboard-main">
+        <!-- Overview Panel -->
+        <div class="dashboard-panel active" id="panel-overview">
+          <div class="profile-header">
+            <div class="profile-avatar-big">${user.name.charAt(0).toUpperCase()}</div>
+            <div class="profile-info">
+              <h2>${user.name}</h2>
+              <p>🐾 Adopter · Bergabung ${formatDate(user.joinDate)}</p>
+              <p style="margin-top:4px">📍 ${user.address || 'Lokasi belum diisi'}</p>
+            </div>
+          </div>
+          <div class="stats-grid">
+            <div class="stat-card"><div class="stat-icon">📋</div><div class="stat-info"><div class="stat-num">${apps.length}</div><div class="stat-label">Total Pengajuan</div></div></div>
+            <div class="stat-card"><div class="stat-icon">⏳</div><div class="stat-info"><div class="stat-num">${pendingApps.length}</div><div class="stat-label">Menunggu Peninjauan</div></div></div>
+            <div class="stat-card"><div class="stat-icon">✅</div><div class="stat-info"><div class="stat-num">${approvedApps.length}</div><div class="stat-label">Disetujui</div></div></div>
+            <div class="stat-card"><div class="stat-icon">📝</div><div class="stat-info"><div class="stat-num">${reports.length}</div><div class="stat-label">Laporan Dikirim</div></div></div>
+          </div>
+
+          <!-- Recent applications -->
+          <div class="table-card mt-24">
+            <div class="table-card-header">
+              <div class="table-card-title">Pengajuan Terbaru</div>
+              <button class="btn btn-sm btn-outline" onclick="switchPanel('applications')">Lihat Semua</button>
+            </div>
+            ${renderApplicationsTable(apps.slice(-5).reverse(), user.id, true)}
+          </div>
+        </div>
+
+        <!-- Applications Panel -->
+        <div class="dashboard-panel" id="panel-applications">
+          <h2 style="margin-bottom:24px">📋 Pengajuan Adopsi Saya</h2>
+          ${apps.length === 0
+            ? `<div class="empty-state"><div class="empty-icon">📋</div><h3>Belum ada pengajuan</h3><p>Jelajahi katalog dan ajukan adopsi!</p><a href="catalog.html" class="btn btn-primary mt-16">Lihat Katalog</a></div>`
+            : `<div class="table-card">${renderApplicationsTable(apps.reverse(), user.id, false)}</div>`
+          }
+        </div>
+
+        <!-- Reports Panel -->
+        <div class="dashboard-panel" id="panel-reports">
+          <div class="section-title-row mb-24">
+            <h2>📝 Laporan Pasca-Adopsi</h2>
+          </div>
+          ${renderReportsPanel(user, approvedApps, reports)}
+        </div>
+
+        <!-- Profile Panel -->
+        <div class="dashboard-panel" id="panel-profile">
+          <div class="section-title-row mb-24">
+            <h2>👤 Profil Adopter</h2>
+            <button class="btn btn-outline" onclick="openEditProfile()">✏️ Edit Profil</button>
+          </div>
+          ${renderProfileCard(user)}
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderApplicationsTable(apps, userId, compact) {
+  if (!apps.length) {
+    return `<div style="padding:32px;text-align:center;color:var(--gray-400)">Belum ada pengajuan.</div>`;
+  }
+  return `
+    <div style="overflow-x:auto">
+    <table class="data-table">
+      <thead><tr>
+        <th>Hewan</th>
+        <th>Status</th>
+        <th>Tanggal Pengajuan</th>
+        ${!compact ? '<th>Catatan Admin</th>' : ''}
+        <th>Aksi</th>
+      </tr></thead>
+      <tbody>
+        ${apps.map(app => {
+          const animal = getAnimalById(app.animalId);
+          if (!animal) return '';
+          return `
+            <tr>
+              <td>
+                <div style="display:flex;align-items:center;gap:10px">
+                  <img src="${animal.photo}" class="table-animal-thumb">
+                  <div>
+                    <div class="table-animal-name">${animalTypeIcon(animal.type)} ${animal.name}</div>
+                    <div class="table-animal-sub">${animal.breed}</div>
+                  </div>
+                </div>
+              </td>
+              <td><span class="badge ${statusBadgeClass(app.status)}">${statusLabel(app.status)}</span></td>
+              <td style="font-size:0.85rem">${formatDate(app.submittedAt)}</td>
+              ${!compact ? `<td style="font-size:0.82rem;color:var(--gray-500);max-width:200px">${app.adminNote || '-'}</td>` : ''}
+              <td>
+                <button class="btn btn-sm btn-outline-gray" onclick="openAnimalDetail('${animal.id}')">Lihat Hewan</button>
+              </td>
+            </tr>`;
+        }).join('')}
+      </tbody>
+    </table>
+    </div>`;
+}
+
+function renderReportsPanel(user, approvedApps, reports) {
+  let html = '';
+
+  // Eligible animals for new report
+  const eligibleApps = approvedApps;
+
+  if (eligibleApps.length) {
+    html += `
+      <div class="alert alert-success mb-24">
+        <span class="alert-icon">🎉</span>
+        <div>Kamu memiliki <strong>${eligibleApps.length}</strong> adopsi yang sudah disetujui. Bagikan perkembangan hewan adopsimu!</div>
+      </div>
+      <div class="table-card mb-24">
+        <div class="table-card-header"><div class="table-card-title">Adopsi Disetujui — Siap Laporan</div></div>
+        <div style="overflow-x:auto">
+        <table class="data-table">
+          <thead><tr><th>Hewan</th><th>Tanggal Setuju</th><th>Laporan</th></tr></thead>
+          <tbody>
+            ${eligibleApps.map(app => {
+              const animal = getAnimalById(app.animalId);
+              if (!animal) return '';
+              const appReports = reports.filter(r => r.applicationId === app.id);
+              return `
+                <tr>
+                  <td>
+                    <div style="display:flex;align-items:center;gap:10px">
+                      <img src="${animal.photo}" class="table-animal-thumb">
+                      <div class="table-animal-name">${animalTypeIcon(animal.type)} ${animal.name}</div>
+                    </div>
+                  </td>
+                  <td style="font-size:0.85rem">${formatDate(app.reviewedAt)}</td>
+                  <td>
+                    <span style="font-size:0.82rem;color:var(--gray-500)">${appReports.length} laporan</span>
+                    <button class="btn btn-sm btn-primary" style="margin-left:8px" onclick="openReportModal('${app.id}','${animal.id}')">+ Tambah Laporan</button>
+                  </td>
+                </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+        </div>
+      </div>`;
+  }
+
+  if (reports.length) {
+    html += `<h3 style="margin-bottom:16px">Riwayat Laporan yang Dikirim</h3>`;
+    html += reports.reverse().map(r => {
+      const animal = getAnimalById(r.animalId);
+      return `
+        <div class="report-card">
+          <div class="report-header">
+            <div>
+              <div class="report-animal-name">${animal ? `${animalTypeIcon(animal.type)} ${animal.name}` : 'Hewan tidak ditemukan'}</div>
+              <div class="report-adopter">Dikirim ${formatDateTime(r.submittedAt)}</div>
+            </div>
+            <div class="report-date">📅 ${formatDate(r.reportDate)}</div>
+          </div>
+          <div class="report-notes">"${r.notes}"</div>
+        </div>`;
+    }).join('');
+  } else if (!eligibleApps.length) {
+    html = `<div class="empty-state"><div class="empty-icon">📝</div><h3>Belum ada laporan</h3><p>Laporan pasca-adopsi tersedia setelah pengajuanmu disetujui admin.</p></div>`;
+  }
+
+  return html;
+}
+
+function renderProfileCard(user) {
+  const expMap = { pertama_kali: 'Pertama kali', sedikit: 'Pernah, masih belajar', berpengalaman: 'Berpengalaman' };
+  const housingMap = { rumah: 'Rumah', apartemen: 'Apartemen', kos: 'Kos / Kontrakan' };
+  return `
+    <div class="table-card">
+      <div class="table-card-header"><div class="table-card-title">Informasi Profil</div></div>
+      <div style="padding:24px">
+        <div class="info-grid" style="max-width:600px">
+          <div class="info-item"><div class="info-item-label">Nama</div><div class="info-item-value">${user.name}</div></div>
+          <div class="info-item"><div class="info-item-label">Email</div><div class="info-item-value">${user.email}</div></div>
+          <div class="info-item"><div class="info-item-label">Telepon</div><div class="info-item-value">${user.phone || '-'}</div></div>
+          <div class="info-item"><div class="info-item-label">Alamat</div><div class="info-item-value">${user.address || '-'}</div></div>
+          <div class="info-item"><div class="info-item-label">Pengalaman</div><div class="info-item-value">${expMap[user.experience] || user.experience}</div></div>
+          <div class="info-item"><div class="info-item-label">Tempat Tinggal</div><div class="info-item-value">${housingMap[user.housing] || user.housing}</div></div>
+          <div class="info-item"><div class="info-item-label">Punya Halaman</div><div class="info-item-value">${user.hasYard ? 'Ya' : 'Tidak'}</div></div>
+          <div class="info-item"><div class="info-item-label">Hewan Lain</div><div class="info-item-value">${user.hasOtherPets ? 'Ya' : 'Tidak'}</div></div>
+        </div>
+        ${user.bio ? `<div class="mt-16"><div class="info-item-label">Bio</div><p style="margin-top:4px;color:var(--gray-700)">${user.bio}</p></div>` : ''}
+        <div class="alert alert-warning mt-24" style="font-size:0.82rem">
+          <span class="alert-icon">🧪</span>
+          <div><strong>Simulasi Demo:</strong> Profil ini tidak memerlukan verifikasi KTP atau identitas nyata.</div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function switchPanel(panel) {
+  document.querySelectorAll('.dashboard-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.sidebar-link').forEach(l => l.classList.remove('active'));
+  document.getElementById(`panel-${panel}`)?.classList.add('active');
+  document.getElementById(`nav-${panel}`)?.classList.add('active');
+  currentDashPanel = panel;
+}
+
+function openReportModal(appId, animalId) {
+  const animal = getAnimalById(animalId);
+  document.getElementById('report-app-id').value = appId;
+  document.getElementById('report-animal-id').value = animalId;
+  document.getElementById('report-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('report-notes').value = '';
+  document.getElementById('report-error').style.display = 'none';
+  document.getElementById('report-animal-preview').innerHTML = animal ? `
+    <div style="display:flex;gap:12px;align-items:center;background:var(--gray-100);border-radius:8px;padding:12px;margin-bottom:16px">
+      <img src="${animal.photo}" style="width:60px;height:60px;border-radius:8px;object-fit:cover">
+      <div><div style="font-weight:700">${animalTypeIcon(animal.type)} ${animal.name}</div><div style="font-size:0.82rem;color:var(--gray-500)">${animal.breed}</div></div>
+    </div>` : '';
+  openModal('modal-report');
+}
+
+function handleSubmitReport() {
+  const appId = document.getElementById('report-app-id').value;
+  const animalId = document.getElementById('report-animal-id').value;
+  const reportDate = document.getElementById('report-date').value;
+  const notes = document.getElementById('report-notes').value.trim();
+  const user = getCurrentUser();
+
+  document.getElementById('report-error').style.display = 'none';
+
+  if (!reportDate) {
+    document.getElementById('report-error').style.display = 'flex';
+    document.getElementById('report-error').innerHTML = '<span class="alert-icon">❌</span> Pilih tanggal laporan.';
+    return;
+  }
+  if (!notes || notes.length < 30) {
+    document.getElementById('report-error').style.display = 'flex';
+    document.getElementById('report-error').innerHTML = '<span class="alert-icon">❌</span> Catatan minimal 30 karakter.';
+    return;
+  }
+
+  submitReport({ applicationId: appId, animalId, adopterId: user.id, reportDate, notes });
+  closeModal('modal-report');
+  showToast('Laporan berhasil dikirim! Terima kasih telah berbagi kabar 🐾', 'success', 4000);
+  renderDashboard(getCurrentUser());
+  setTimeout(() => switchPanel('reports'), 100);
+}
+
+function openEditProfile() {
+  const user = getCurrentUser();
+  document.getElementById('edit-name').value = user.name;
+  document.getElementById('edit-phone').value = user.phone || '';
+  document.getElementById('edit-address').value = user.address || '';
+  document.getElementById('edit-experience').value = user.experience || 'pertama_kali';
+  document.getElementById('edit-housing').value = user.housing || 'rumah';
+  document.getElementById('edit-bio').value = user.bio || '';
+  openModal('modal-edit-profile');
+}
+
+function handleSaveProfile() {
+  const user = getCurrentUser();
+  const name = document.getElementById('edit-name').value.trim();
+  if (!name) { showToast('Nama tidak boleh kosong.', 'error'); return; }
+  const updated = updateUserProfile(user.id, {
+    name,
+    phone: document.getElementById('edit-phone').value.trim(),
+    address: document.getElementById('edit-address').value.trim(),
+    experience: document.getElementById('edit-experience').value,
+    housing: document.getElementById('edit-housing').value,
+    bio: document.getElementById('edit-bio').value.trim()
+  });
+  closeModal('modal-edit-profile');
+  showToast('Profil berhasil diperbarui!', 'success');
+  renderNavbar('dashboard');
+  renderDashboard(getCurrentUser());
+}
+
+init();
+</script>
+</body>
+</html>
